@@ -1,0 +1,146 @@
+# Liar's Dice 2D5F OpenEnv environment
+
+OpenEnv environment for the VRPO reproduction paper (`2605.19235`). It implements
+the scoped reproduction vehicle: two-player Liar's Dice, two dice per player,
+five faces, and the highest face wild.
+
+The environment has two complementary parts:
+
+1. a lightweight OpenEnv/FastAPI game server for agent interaction and training;
+2. a self-contained exact exploitability evaluator for backend-shaped behavior
+   tables, with no dependency on the authors' compiled `nanopokerlib`.
+
+## Game contract
+
+- `reset(seed=...)` starts a fresh episode. Starting player alternates across
+  resets, matching the authors' training-core round-robin. Pass
+  `start_player=0` or `start_player=1` to pin it.
+- The agent sees only the active viewer's private dice, the public bid history,
+  the active player, and legal actions.
+- A bid is `{action_type: "bid", quantity: q, face: f}`. Bids must strictly
+  improve lexicographically: higher quantity, or the same quantity with a higher
+  face.
+- `{action_type: "call"}` ends the round. For a non-wild bid, dice equal to the
+  bid face or the wild face count. For a wild-face bid, only wild dice count.
+- If the number of matching dice is at least the bid quantity, the bidder wins;
+  otherwise the caller wins. Rewards are zero-sum and reported from player 0's
+  perspective (+1 win, -1 loss) in the base `reward` channel.
+- Dice seeding is deterministic within this environment, but seed values are not
+  claimed to be bit-compatible with the authors' C++ `std::mt19937` rollout RNG.
+
+Unlike the authors' auto-resetting training-core frame, terminal `CALL` returns
+`done=True`; call `reset()` explicitly for the next episode. This follows normal
+Gym/OpenEnv semantics.
+
+## Modes
+
+`self_play` (default): the client controls whichever player is active and each
+observation exposes that active player's private dice. This is the appropriate
+self-play training interface.
+
+`adversarial`: the client controls player 0 only. Player 1 is driven by a simple
+scripted opponent (`LIARSDICE_OPPONENT`, currently `random` or
+`first_bid_then_call`) inside the environment. Win rate against this opponent is
+a smoke metric, not exploitability evidence.
+
+## Exact exploitability grading
+
+Exact evaluation lives in `evaluation/exact.py`. It builds a small C++ shared
+library with the system compiler and calls it through `ctypes`; no pybind11,
+CMake, or authors' compilation is needed. The Docker image precompiles this
+library in a builder stage so exact evaluation is available inside the runtime
+image without shipping a compiler.
+
+```python
+from liarsdice_openenv.evaluation.exact import exact_evaluate
+
+print(exact_evaluate(faces=3))  # fast regression variant
+print(exact_evaluate(faces=5))  # paper-scoped 2D5F uniform baseline
+```
+
+Passing no tables means the authors' all-zero/uniform-over-legal-actions
+convention. CLI form:
+
+```bash
+python -m liarsdice_openenv.evaluation.evaluate_tables --faces 3
+python -m liarsdice_openenv.evaluation.evaluate_tables \
+  --faces 5 --strategy0 strat0.npy --strategy1 strat1.npy --output exact.json
+```
+
+Validated regression on the smaller 2D3F variant, matched to the authors'
+supplementary fixture:
+
+- `ev_player0 = 0.009259259259`
+- `exploitability_player0 = 0.741157855253`
+- `exploitability_player1 = 0.736834009802`
+
+Measured 2D5F uniform baseline on this implementation:
+
+- `ev_player0 = -0.014`
+- `exploitability_player0 = 0.908314218741`
+- `exploitability_player1 = 0.872881042917`
+- mean exact exploitability `0.890597630829`
+- about 3.8 s and 465 MB peak RSS on an Apple Silicon MacBook
+
+Behavior tables use the authors' backend conventions: sorted private-dice
+multisets, ascending bid-mask order, local available-action indexing, and call
+after the legal bid actions. A 2D5F table has shape `(7,864,320, 25)` per
+player. This is intentionally large because exact imperfect-information
+evaluation is large; use memory-mapped `.npy` files for trained policies.
+The exact evaluator assumes player 0 is the opening bidder, matching the
+authors' exact traverser; episode-level alternation is a training-core fairness
+mechanism and is separate from exact evaluation.
+
+## Client example
+
+```python
+from liarsdice_openenv import LiarsDiceAction, LiarsDiceEnv
+
+with LiarsDiceEnv(base_url="http://localhost:8000").sync() as client:
+    result = client.reset(seed=7, start_player=0)
+    while not result.done:
+        action = result.observation.legal_actions[0]
+        result = client.step(LiarsDiceAction(**action))
+    print(result.reward, result.observation.terminal_info)
+```
+
+## Run locally
+
+In this repository, the environment directory is nested under the VRPO paper
+directory. From `neurips/2605.19235-vrpo`:
+
+```bash
+PYTHONPATH=. python3 -m unittest discover -s liarsdice_openenv/tests -v
+PYTHONPATH=. python3 liarsdice_openenv/scripts/smoke_episode.py
+```
+
+As a standalone OpenEnv package:
+
+```bash
+pip install -e .
+uvicorn liarsdice_openenv.server.app:app --host 0.0.0.0 --port 8000
+```
+
+Validation performed with OpenEnv 0.16.0:
+
+```bash
+openenv validate --level static --skip-build
+openenv validate --url http://127.0.0.1:8123 --level semantic
+```
+
+Static validation passed `static.manifest`; URL validation passed all six
+runtime/profile checks (`openapi_version_available`, `health_endpoint`,
+`metadata_endpoint`, `schema_endpoint`, `mcp_endpoint`, and
+`mode_endpoint_consistency`). A 21-step terminal self-play episode and an
+adversarial-mode reset were also smoke-tested through the typed WebSocket client.
+
+## Files
+
+- `game.py` — pure-Python game rules, legal-action validation, seeds, payoffs
+- `server/liarsdice_environment.py` — OpenEnv reset/step/state wrapper
+- `server/app.py` — FastAPI application factory
+- `client.py` / `models.py` — typed OpenEnv client and schemas
+- `evaluation/exact.py` — exact exploitability evaluator wrapper/builder
+- `evaluation/cpp/liarsdice_exact.cpp` — exact game-tree evaluator source
+- `evaluation/evaluate_tables.py` — CLI for uniform or `.npy` behavior tables
+- `validation/runtime.json` — small OpenEnv runtime smoke plan

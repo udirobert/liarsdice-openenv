@@ -1,0 +1,9 @@
+{
+  "plan_schema_version": "1",
+  "reset": {"episode_id": "liarsdice-smoke", "seed": 0},
+  "actions": [
+    {"action_type": "bid", "quantity": 1, "face": 1},
+    {"action_type": "bid", "quantity": 1, "face": 2},
+    {"action_type": "call"}
+  ]
+}

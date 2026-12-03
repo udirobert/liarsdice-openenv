@@ -1,0 +1,9 @@
+.venv
+.git
+.gitignore
+.env
+__pycache__/
+*.pyc
+*.egg-info
+evaluation/_liarsdice_exact*.so
+evaluation/_liarsdice_exact*.dylib
