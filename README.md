@@ -54,10 +54,14 @@ Gym/OpenEnv semantics.
 observation exposes that active player's private dice. This is the appropriate
 self-play training interface.
 
-`adversarial`: the client controls player 0 only. Player 1 is driven by a simple
-scripted opponent (`LIARSDICE_OPPONENT`, currently `random` or
-`first_bid_then_call`) inside the environment. Win rate against this opponent is
-a smoke metric, not exploitability evidence.
+`adversarial`: the client controls player 0 only. Player 1 is driven by a
+scripted opponent inside the environment. Supported opponents are `random`,
+`first_bid_then_call`, and `heuristic`. The deployment default is controlled by
+`LIARSDICE_OPPONENT`; a reset can also select it explicitly with
+`reset(..., opponent="heuristic")`. The heuristic opponent uses only its own
+private dice and public bid history: it calls implausible bids and otherwise
+prefers small raises supported by its own dice. Win rate against any scripted
+opponent is a benchmark metric, not exploitability evidence.
 
 ## Exact exploitability grading
 
@@ -129,8 +133,12 @@ clients. The service auto-sleeps when idle and wakes on traffic.
 The dataset packaging adds a small explicit task split:
 
 - `tasks/train.jsonl`: 200 adversarial-mode training tasks, seeds 0–199;
-- `tasks/heldout.jsonl`: 20 disjoint adversarial-mode held-out tasks, seeds
-  1000–1019;
+- `tasks/heldout.jsonl`: 20 disjoint adversarial-mode random-opponent held-out
+  tasks, seeds 1000–1019;
+- `tasks/train_curriculum.jsonl`: 64 mixed training tasks, 32 random-opponent
+  and 32 heuristic-opponent instances;
+- `tasks/heldout_heuristic.jsonl`: 20 disjoint adversarial-mode
+  heuristic-opponent held-out tasks, seeds 1000–1019;
 - `task_prompt.md`: the agent-facing task statement and constraints.
 
 These tasks use `adversarial` mode so terminal reward is meaningful for a single
@@ -160,27 +168,38 @@ It is tagged `rl-environment` and `openenv` and includes the task prompt,
 training/held-out task files, OpenEnv server/Dockerfile, deterministic episode
 replay verifier, and exact exploitability evaluator.
 
-Two model artifacts are public:
+Three model artifacts are public:
 
-1. <https://huggingface.co/Papajams/liarsdice-openenv-linear-policy> — a small
+1. <https://huggingface.co/Papajams/liarsdice-openenv-qwen35-lora> — the main
+   post-trained artifact: a `Qwen/Qwen3.5-4B` LoRA adapter trained with Tinker
+   `stable_reinforce` on the mixed random/heuristic curriculum. In independent
+   held-out evaluation (20 tasks × 3 stochastic rollouts per policy), mean
+   reward against the heuristic opponent improved from **-0.3333** for the base
+   model to **+0.1667** for the trained adapter (paired Δ **+0.5000**,
+   bootstrap 95% CI **[+0.2000, +0.8000]**; win rate 33.3% → 58.3%). Against
+   the random opponent the base was already strong and the difference was small
+   and uncertain (0.6000 → 0.6333). The model card includes exact training
+   configuration, token counts, cost, rollout summaries, reward-hacking checks,
+   and per-episode rows.
+2. <https://huggingface.co/Papajams/liarsdice-openenv-linear-policy> — a small
    zero-initialised linear softmax policy post-trained on this OpenEnv
    implementation with REINFORCE. Its model card reports held-out mean reward
    improving from **0.335** (uniform base policy) to **0.965** over 20 held-out
-   tasks × 20 stochastic rollouts, plus a reward-hacking input audit and a
-   deterministic replay check. This is the strict environment-post-training
-   artifact for the award entry.
-2. <https://huggingface.co/Papajams/vrpo-liarsdice2d5f-checkpoint> — the
+   tasks × 20 stochastic rollouts. This remains useful as a tiny CPU-only
+   baseline, but is superseded by the Qwen LoRA artifact as the primary
+   post-trained model.
+3. <https://huggingface.co/Papajams/vrpo-liarsdice2d5f-checkpoint> — the
    authors' bespoke MARVEL/VRPO checkpoint preservation artifact. It is
    scientifically relevant but was trained through the authors' implementation,
    not this OpenEnv server, so it is not the strict compliance artifact.
 
-The RL-environment entry is therefore a **candidate compliant lightweight
-entry** as of 2026-12-04, subject to the official form's interpretation of
-"post-trained". It is intentionally honest about scope: the linear policy is a
-small benchmark artifact against a weak scripted opponent, not evidence that
-the deep VRPO model itself was retrained or replicated. If time permits, the
-authors' checkpoint can still be evaluated or adapted separately, but that is
-not required for the lightweight artifact's base-vs-trained evidence.
+The RL-environment entry is therefore substantially stronger than the initial
+lightweight entry: it now has a recognisable open-LLM LoRA artifact, a mixed
+opponent curriculum, opponent-dependent evaluation, and explicit uncertainty.
+It is still not evidence that deep VRPO itself was replicated, and it is not an
+exploitability result. The next scientific upgrade is to evaluate against the
+authors' MARVEL checkpoint or a stronger self-play opponent rather than only
+scripted opponents.
 
 ## Client example
 
@@ -219,7 +238,7 @@ openenv validate --level static --skip-build
 openenv validate --url http://127.0.0.1:8123 --level semantic
 ```
 
-Static validation passed `static.manifest`; URL validation passed all six
+Static validation passed `static.manifest`; local URL validation passed all six
 runtime/profile checks (`openapi_version_available`, `health_endpoint`,
 `metadata_endpoint`, `schema_endpoint`, `mcp_endpoint`, and
 `mode_endpoint_consistency`). After the 2026-12-04 no-seed redeploy, semantic

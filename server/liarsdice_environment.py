@@ -6,10 +6,10 @@ from uuid import uuid4
 from openenv.core.env_server.interfaces import Environment
 
 try:
-    from ..game import LiarsDiceGame
+    from ..game import LiarsDiceGame, choose_heuristic_action
     from ..models import LiarsDiceAction, LiarsDiceObservation, LiarsDiceState
 except ImportError:
-    from game import LiarsDiceGame
+    from game import LiarsDiceGame, choose_heuristic_action
     from models import LiarsDiceAction, LiarsDiceObservation, LiarsDiceState
 
 
@@ -68,6 +68,11 @@ class LiarsDiceEnvironment(Environment):
             if mode not in ("self_play", "adversarial"):
                 raise ValueError("mode must be self_play or adversarial")
             self.mode = mode
+        opponent = kwargs.get("opponent")
+        if opponent is not None:
+            if opponent not in ("random", "first_bid_then_call", "heuristic"):
+                raise ValueError("opponent must be random, first_bid_then_call, or heuristic")
+            self.opponent = opponent
         self.game.reset(seed=seed, start_player=kwargs.get("start_player"))
         self._opponent_rng = random.Random((self.game.episode_seed + 1000003) % (2**63))
         self._state = LiarsDiceState(
@@ -83,6 +88,8 @@ class LiarsDiceEnvironment(Environment):
         bids = [a for a in legal if a["action_type"] == "bid"]
         if self.opponent == "first_bid_then_call" and self.game.last_bid is not None:
             return {"action_type": "call"}
+        if self.opponent == "heuristic":
+            return choose_heuristic_action(self.game, 1, self._opponent_rng)
         return self._opponent_rng.choice(bids or legal)
 
     def _run_opponent_turns(self) -> float:

@@ -158,3 +158,43 @@ class LiarsDiceGame:
             "reward_player0": reward_player0,
             "snapshot": self.snapshot(),
         }
+
+
+def choose_heuristic_action(game: LiarsDiceGame, player: int, rng: random.Random) -> dict[str, Any]:
+    """Choose a legal action using only player's private dice and public bids.
+
+    This is deliberately simple and transparent, but much stronger than a uniform
+    random opponent: it calls bids that are implausible in expectation and otherwise
+    prefers small raises supported by its own dice.
+    """
+    legal = game.legal_actions()
+    bids = [a for a in legal if a["action_type"] == "bid"]
+    own = game.dice[player]
+    unknown_dice = game.num_dice - len(own)
+
+    def expected_matches(face: int) -> float:
+        own_matches = sum(
+            1 for die in own if die == face or (face != game.wild_face and die == game.wild_face)
+        )
+        unknown_probability = 1 / game.num_faces if face == game.wild_face else 2 / game.num_faces
+        return own_matches + unknown_dice * unknown_probability
+
+    if game.last_bid is not None:
+        required = game.last_bid.quantity
+        expected = expected_matches(game.last_bid.face)
+        if required >= expected + 0.15 or not bids:
+            return {"action_type": "call"}
+
+    if not bids:
+        return {"action_type": "call"}
+    rng.shuffle(bids)
+
+    def bid_score(action: dict[str, Any]) -> float:
+        face = int(action["face"])
+        quantity = int(action["quantity"])
+        support = sum(
+            1 for die in own if die == face or (face != game.wild_face and die == game.wild_face)
+        )
+        return support - 0.45 * quantity - 0.03 * face + rng.random() * 0.01
+
+    return max(bids, key=bid_score)

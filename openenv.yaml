@@ -1,6 +1,6 @@
 spec_version: 1
 name: liarsdice_openenv
-version: 0.1.1
+version: 0.1.2
 type: space
 runtime: fastapi
 app: server.app:app
@@ -39,6 +39,24 @@ tasks:
     description: >
       Control player 0 against the scripted random opponent on the disjoint
       held-out seeds in tasks/heldout.jsonl.
+  - id: adversarial-mixed-curriculum
+    name: Mixed random/heuristic opponent training curriculum
+    difficulty: medium
+    max_steps: 64
+    reward_range: [-1.0, 1.0]
+    description: >
+      Control player 0 on the packaged 64-task curriculum in
+      tasks/train_curriculum.jsonl, mixing random and heuristic scripted
+      opponents. The heuristic opponent uses only its own private dice and
+      public bid state.
+  - id: adversarial-heuristic-heldout
+    name: Adversarial heuristic-opponent held-out tasks
+    difficulty: hard
+    max_steps: 64
+    reward_range: [-1.0, 1.0]
+    description: >
+      Control player 0 against the scripted heuristic opponent on the
+      disjoint held-out seeds in tasks/heldout_heuristic.jsonl.
   - id: self-play-exploitability
     name: Self-play exact exploitability evaluation
     difficulty: hard

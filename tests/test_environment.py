@@ -33,6 +33,13 @@ class LiarsDiceEnvironmentTest(unittest.TestCase):
         self.assertFalse(hasattr(obs, "episode_seed"))
         self.assertFalse(hasattr(env.state, "episode_seed"))
 
+    def test_reset_accepts_heuristic_opponent(self):
+        env = LiarsDiceEnvironment(mode="adversarial", seed=11)
+        env.reset(seed=11, start_player=1, opponent="heuristic")
+        self.assertEqual(env.opponent, "heuristic")
+        with self.assertRaises(ValueError):
+            env.reset(seed=11, opponent="unknown")
+
 
 
 if __name__ == "__main__":
