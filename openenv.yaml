@@ -1,10 +1,78 @@
 spec_version: 1
 name: liarsdice_openenv
-version: 0.1.0
+version: 0.1.1
 type: space
 runtime: fastapi
 app: server.app:app
 port: 8000
+description: >
+  Two-player Liar's Dice 2D5F with hidden dice, legal-action validation,
+  self-play and adversarial modes, deterministic replay verification, and an
+  exact exploitability evaluator. Designed for the VRPO reproduction.
+author: Papajams
+tags:
+  - rl
+  - imperfect-information
+  - game
+  - neurips2026-repro
+  - vrpo
+reward:
+  type: float
+  range: [-1.0, 1.0]
+  description: >
+    Terminal zero-sum reward from player 0's perspective: +1 for a win and -1
+    for a loss. Intermediate rewards are 0.
+tasks:
+  - id: adversarial-random-train
+    name: Adversarial random-opponent training tasks
+    difficulty: easy
+    max_steps: 64
+    reward_range: [-1.0, 1.0]
+    description: >
+      Control player 0 against the scripted random opponent on the packaged
+      training seeds in tasks/train.jsonl.
+  - id: adversarial-random-heldout
+    name: Adversarial random-opponent held-out tasks
+    difficulty: medium
+    max_steps: 64
+    reward_range: [-1.0, 1.0]
+    description: >
+      Control player 0 against the scripted random opponent on the disjoint
+      held-out seeds in tasks/heldout.jsonl.
+  - id: self-play-exploitability
+    name: Self-play exact exploitability evaluation
+    difficulty: hard
+    max_steps: 64
+    reward_range: [-1.0, 1.0]
+    description: >
+      Control both players through self-play mode or export backend-shaped
+      behavior tables for independent exact exploitability evaluation.
+observation_space:
+  type: LiarsDiceObservation
+  fields:
+    active_player: currently active player id
+    viewer: player whose hidden dice are visible in this observation
+    private_dice: sorted private dice visible to the viewer only
+    bid_history: public ordered list of bid rows
+    last_bid: current public bid or null
+    legal_actions: currently legal bid/call action objects
+    mode: self_play or adversarial
+    terminal_info: terminal bid, caller, winner and dice report when done
+    done: whether the episode is terminal
+    reward: current terminal/intermediate reward from player 0 perspective
+  hidden_information_note: >
+    Episode seeds and opponent private dice are deliberately absent from the
+    observation and client-visible state.
+action_space:
+  type: LiarsDiceAction
+  fields:
+    action_type: bid or call
+    quantity: bid quantity, required for bid actions, 1 to 4
+    face: bid face, required for bid actions, 1 to 5; face 5 is wild
+  constraints: >
+    Bids must strictly improve lexicographically over the current bid: higher
+    quantity, or the same quantity with a higher face. Call is legal only after
+    a bid and ends the episode.
 validation:
   execution:
     kind: openenv_ws

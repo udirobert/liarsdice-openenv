@@ -1,3 +1,16 @@
+---
+license: apache-2.0
+tags:
+- rl-environment
+- openenv
+- neurips-2026
+- reproduction
+- vrpo
+- imperfect-information
+- games
+- arxiv:2605.19235
+---
+
 # Liar's Dice 2D5F OpenEnv environment
 
 OpenEnv environment for the VRPO reproduction paper (`2605.19235`). It implements
@@ -209,8 +222,10 @@ openenv validate --url http://127.0.0.1:8123 --level semantic
 Static validation passed `static.manifest`; URL validation passed all six
 runtime/profile checks (`openapi_version_available`, `health_endpoint`,
 `metadata_endpoint`, `schema_endpoint`, `mcp_endpoint`, and
-`mode_endpoint_consistency`). A 21-step terminal self-play episode and an
-adversarial-mode reset were also smoke-tested through the typed WebSocket client.
+`mode_endpoint_consistency`). After the 2026-12-04 no-seed redeploy, semantic
+validation against the live Maritime URL again returned verdict **PASS**. A
+21-step terminal self-play episode and an adversarial-mode reset were also
+smoke-tested through the typed WebSocket client.
 
 ## Files
 
