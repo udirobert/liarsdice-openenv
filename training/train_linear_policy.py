@@ -18,16 +18,16 @@ from typing import Any
 import numpy as np
 
 try:
+    from ..evaluation.verify_episode_trace import verify_trace_payload
     from ..models import LiarsDiceAction
     from ..server.liarsdice_environment import LiarsDiceEnvironment
-    from ..evaluation.verify_episode_trace import verify_trace_payload
 except ImportError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from evaluation.verify_episode_trace import verify_trace_payload  # type: ignore
     from models import LiarsDiceAction  # type: ignore
     from server.liarsdice_environment import LiarsDiceEnvironment  # type: ignore
-    from evaluation.verify_episode_trace import verify_trace_payload  # type: ignore
 
 FEATURE_NAMES = [
     "bias",
@@ -130,7 +130,9 @@ def run_episode(
     max_steps: int = 64,
     policy_seed: int | None = None,
 ) -> dict[str, Any]:
-    env = LiarsDiceEnvironment(mode="adversarial", opponent=task.get("opponent", "random"))
+    env = LiarsDiceEnvironment(
+        mode="adversarial", opponent=task.get("opponent", "random")
+    )
     obs = env.reset(
         seed=int(task["seed"]),
         start_player=int(task.get("start_player", 0)),
@@ -177,7 +179,9 @@ def sample_episode_gradient(
     weights: np.ndarray, task: dict[str, Any], policy_seed: int, max_steps: int = 64
 ) -> tuple[np.ndarray, float]:
     rng = np.random.default_rng(policy_seed)
-    env = LiarsDiceEnvironment(mode="adversarial", opponent=task.get("opponent", "random"))
+    env = LiarsDiceEnvironment(
+        mode="adversarial", opponent=task.get("opponent", "random")
+    )
     obs = env.reset(
         seed=int(task["seed"]),
         start_player=int(task.get("start_player", 0)),
@@ -228,7 +232,9 @@ def train_reinforce(
     )
     history = [{"iteration": 0, "train_reward": initial_fit}]
     for iteration in range(1, iterations + 1):
-        batch_indices = rng.choice(len(tasks), size=min(batch_size, len(tasks)), replace=False)
+        batch_indices = rng.choice(
+            len(tasks), size=min(batch_size, len(tasks)), replace=False
+        )
         rows = [
             sample_episode_gradient(
                 weights,
@@ -245,7 +251,10 @@ def train_reinforce(
         weights += learning_rate * gradient
         if iteration % 25 == 0 or iteration == iterations:
             fit, _ = mean_reward(
-                weights, tasks, samples_per_task=samples_per_task, policy_seed_offset=10_000
+                weights,
+                tasks,
+                samples_per_task=samples_per_task,
+                policy_seed_offset=10_000,
             )
             history.append(
                 {
@@ -300,12 +309,19 @@ def train_random_search(
 ) -> tuple[np.ndarray, list[dict[str, Any]]]:
     rng = np.random.default_rng(seed)
     best = base.copy()
-    best_fit, _ = mean_reward(best, tasks, samples_per_task=samples_per_task, policy_seed_offset=10_000)
+    best_fit, _ = mean_reward(
+        best, tasks, samples_per_task=samples_per_task, policy_seed_offset=10_000
+    )
     history = [{"iteration": 0, "train_reward": best_fit, "accepted": True}]
     scale = float(step_scale)
     for iteration in range(1, iterations + 1):
         candidate = best + rng.normal(0.0, scale, size=DIM)
-        fit, _ = mean_reward(candidate, tasks, samples_per_task=samples_per_task, policy_seed_offset=10_000)
+        fit, _ = mean_reward(
+            candidate,
+            tasks,
+            samples_per_task=samples_per_task,
+            policy_seed_offset=10_000,
+        )
         accepted = fit > best_fit
         if accepted:
             best = candidate
@@ -328,14 +344,18 @@ def train_random_search(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--train-file", type=Path, default=Path("tasks/train.jsonl"))
-    parser.add_argument("--heldout-file", type=Path, default=Path("tasks/heldout.jsonl"))
+    parser.add_argument(
+        "--heldout-file", type=Path, default=Path("tasks/heldout.jsonl")
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("training/out"))
     parser.add_argument("--iterations", type=int, default=400)
     parser.add_argument("--train-count", type=int, default=100)
     parser.add_argument("--train-samples-per-task", type=int, default=3)
     parser.add_argument("--eval-samples-per-task", type=int, default=20)
     parser.add_argument("--step-scale", type=float, default=0.5)
-    parser.add_argument("--method", choices=["reinforce", "random-search"], default="reinforce")
+    parser.add_argument(
+        "--method", choices=["reinforce", "random-search"], default="reinforce"
+    )
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--learning-rate", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=1234)
@@ -346,7 +366,10 @@ def main() -> int:
     heldout_tasks = read_tasks(args.heldout_file)
     base = np.zeros(DIM)
     base_train, base_train_rewards = mean_reward(
-        base, train_tasks, samples_per_task=args.train_samples_per_task, policy_seed_offset=10_000
+        base,
+        train_tasks,
+        samples_per_task=args.train_samples_per_task,
+        policy_seed_offset=10_000,
     )
     if args.method == "reinforce":
         trained, history = train_reinforce(
@@ -368,16 +391,27 @@ def main() -> int:
             samples_per_task=args.train_samples_per_task,
         )
     train_reward, train_rewards = mean_reward(
-        trained, train_tasks, samples_per_task=args.train_samples_per_task, policy_seed_offset=10_000
+        trained,
+        train_tasks,
+        samples_per_task=args.train_samples_per_task,
+        policy_seed_offset=10_000,
     )
     base_heldout, base_heldout_rewards = mean_reward(
-        base, heldout_tasks, samples_per_task=args.eval_samples_per_task, policy_seed_offset=50_000
+        base,
+        heldout_tasks,
+        samples_per_task=args.eval_samples_per_task,
+        policy_seed_offset=50_000,
     )
     trained_heldout, trained_heldout_rewards = mean_reward(
-        trained, heldout_tasks, samples_per_task=args.eval_samples_per_task, policy_seed_offset=50_000
+        trained,
+        heldout_tasks,
+        samples_per_task=args.eval_samples_per_task,
+        policy_seed_offset=50_000,
     )
     example_result = run_episode(
-        trained, heldout_tasks[0], policy_seed=50_000 + int(heldout_tasks[0]["seed"]) * 7919
+        trained,
+        heldout_tasks[0],
+        policy_seed=50_000 + int(heldout_tasks[0]["seed"]) * 7919,
     )
     example_trace = terminal_trace(heldout_tasks[0], example_result["observation"])
     example_verdict = verify_trace_payload(example_trace)
@@ -431,10 +465,18 @@ def main() -> int:
             "example_verdict": example_verdict,
         },
     }
-    (args.output_dir / "linear_policy.json").write_text(json.dumps(model_payload, indent=2) + "\n")
-    (args.output_dir / "heldout_eval.json").write_text(json.dumps(eval_payload, indent=2) + "\n")
-    (args.output_dir / "example_trace.json").write_text(json.dumps(example_trace, indent=2) + "\n")
-    (args.output_dir / "example_verdict.json").write_text(json.dumps(example_verdict, indent=2) + "\n")
+    (args.output_dir / "linear_policy.json").write_text(
+        json.dumps(model_payload, indent=2) + "\n"
+    )
+    (args.output_dir / "heldout_eval.json").write_text(
+        json.dumps(eval_payload, indent=2) + "\n"
+    )
+    (args.output_dir / "example_trace.json").write_text(
+        json.dumps(example_trace, indent=2) + "\n"
+    )
+    (args.output_dir / "example_verdict.json").write_text(
+        json.dumps(example_verdict, indent=2) + "\n"
+    )
     print(json.dumps(eval_payload["heldout"], indent=2))
     print("train", {"base": base_train, "trained": train_reward})
     return 0
