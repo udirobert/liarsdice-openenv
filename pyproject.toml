@@ -17,5 +17,5 @@ server = "liarsdice_openenv.server.app:main"
 
 [tool.setuptools]
 include-package-data = true
-packages = ["liarsdice_openenv", "liarsdice_openenv.server", "liarsdice_openenv.evaluation"]
+packages = ["liarsdice_openenv", "liarsdice_openenv.server", "liarsdice_openenv.evaluation", "liarsdice_openenv.training"]
 package-dir = { "liarsdice_openenv" = ".", "liarsdice_openenv.server" = "server", "liarsdice_openenv.evaluation" = "evaluation" }

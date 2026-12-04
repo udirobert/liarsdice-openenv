@@ -27,12 +27,10 @@ class LiarsDiceObservation(Observation):
     bid_history: list[dict[str, Any]] = Field(default_factory=list)
     last_bid: dict[str, int] | None = None
     legal_actions: list[dict[str, Any]] = Field(default_factory=list)
-    episode_seed: int = 0
     mode: str = "self_play"
     terminal_info: dict[str, Any] | None = None
 
 
 class LiarsDiceState(State):
     active_player: int = 0
-    episode_seed: int = 0
     mode: str = "self_play"

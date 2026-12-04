@@ -16,7 +16,10 @@ The environment has two complementary parts:
   resets, matching the authors' training-core round-robin. Pass
   `start_player=0` or `start_player=1` to pin it.
 - The agent sees only the active viewer's private dice, the public bid history,
-  the active player, and legal actions.
+  the active player, and legal actions. Episode seeds are accepted by `reset`
+  for reproducibility but are not exposed in observations or client-visible
+  state, because seed visibility would leak hidden information in this
+  deterministic implementation.
 - A bid is `{action_type: "bid", quantity: q, face: f}`. Bids must strictly
   improve lexicographically: higher quantity, or the same quantity with a higher
   face.
@@ -91,6 +94,81 @@ The exact evaluator assumes player 0 is the opening bidder, matching the
 authors' exact traverser; episode-level alternation is a training-core fairness
 mechanism and is separate from exact evaluation.
 
+## Live Maritime deployment
+
+A public deployment is available at:
+
+```text
+https://10e63038-5db9-418f-8aca-d498033ced9b.mtm.sh/
+```
+
+Validated on 2026-12-03: `/health` returns 200, `/reset` with seed 42 returns
+private dice `[1, 1]` and 20 legal actions, `/step` accepts the first legal
+bid, and a persistent `/ws` session completed a full 21-step terminal episode
+with reward `1.0` and the expected terminal report. Use `/ws` (or the typed
+OpenEnv client) for stateful rollouts: the plain HTTP `/reset` and `/step`
+routes are per-request OpenEnv invocation endpoints, not a shared episode
+store. Use a browser or curl user agent; Cloudflare may block bare Python HTTP
+clients. The service auto-sleeps when idle and wakes on traffic.
+
+## Task data and independent verifier
+
+The dataset packaging adds a small explicit task split:
+
+- `tasks/train.jsonl`: 200 adversarial-mode training tasks, seeds 0–199;
+- `tasks/heldout.jsonl`: 20 disjoint adversarial-mode held-out tasks, seeds
+  1000–1019;
+- `task_prompt.md`: the agent-facing task statement and constraints.
+
+These tasks use `adversarial` mode so terminal reward is meaningful for a single
+player-0 policy. Self-play mode remains available for symmetric RL training.
+
+`evaluation/verify_episode_trace.py` is a deterministic replay verifier for
+episode traces. It checks legality, terminality and claimed reward consistency
+without trusting the server that produced the trace. A passing example is in
+`tasks/example_trace.json` with expected output `tasks/example_verdict.json`.
+The exact exploitability evaluator remains the stronger anti-reward-hacking
+measurement for exported behavior tables.
+
+`training/train_linear_policy.py` is the CPU-only post-training harness used
+for the compliant lightweight model artifact. It trains a zero-initialised
+13-feature linear softmax policy with REINFORCE on the packaged training
+tasks, evaluates the zero-initialised base policy and trained policy on the
+held-out tasks, and writes a deterministic replay verification example.
+
+## Hackathon award-entry status
+
+As of 2026-12-04, the environment packaging exists as a public Hugging Face
+dataset:
+
+<https://huggingface.co/datasets/Papajams/liarsdice-openenv>
+
+It is tagged `rl-environment` and `openenv` and includes the task prompt,
+training/held-out task files, OpenEnv server/Dockerfile, deterministic episode
+replay verifier, and exact exploitability evaluator.
+
+Two model artifacts are public:
+
+1. <https://huggingface.co/Papajams/liarsdice-openenv-linear-policy> — a small
+   zero-initialised linear softmax policy post-trained on this OpenEnv
+   implementation with REINFORCE. Its model card reports held-out mean reward
+   improving from **0.335** (uniform base policy) to **0.965** over 20 held-out
+   tasks × 20 stochastic rollouts, plus a reward-hacking input audit and a
+   deterministic replay check. This is the strict environment-post-training
+   artifact for the award entry.
+2. <https://huggingface.co/Papajams/vrpo-liarsdice2d5f-checkpoint> — the
+   authors' bespoke MARVEL/VRPO checkpoint preservation artifact. It is
+   scientifically relevant but was trained through the authors' implementation,
+   not this OpenEnv server, so it is not the strict compliance artifact.
+
+The RL-environment entry is therefore a **candidate compliant lightweight
+entry** as of 2026-12-04, subject to the official form's interpretation of
+"post-trained". It is intentionally honest about scope: the linear policy is a
+small benchmark artifact against a weak scripted opponent, not evidence that
+the deep VRPO model itself was retrained or replicated. If time permits, the
+authors' checkpoint can still be evaluated or adapted separately, but that is
+not required for the lightweight artifact's base-vs-trained evidence.
+
 ## Client example
 
 ```python
@@ -143,4 +221,5 @@ adversarial-mode reset were also smoke-tested through the typed WebSocket client
 - `evaluation/exact.py` — exact exploitability evaluator wrapper/builder
 - `evaluation/cpp/liarsdice_exact.cpp` — exact game-tree evaluator source
 - `evaluation/evaluate_tables.py` — CLI for uniform or `.npy` behavior tables
+- `training/train_linear_policy.py` — CPU-only REINFORCE post-training/eval harness
 - `validation/runtime.json` — small OpenEnv runtime smoke plan

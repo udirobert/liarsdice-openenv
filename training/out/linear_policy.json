@@ -1,0 +1,52 @@
+{
+  "schema": "liarsdice-linear-policy/v1",
+  "feature_names": [
+    "bias",
+    "is_call",
+    "quantity_over_4",
+    "face_over_5",
+    "is_wild_face",
+    "is_minimal_bid",
+    "overbid_margin_over_4",
+    "own_matching_dice_over_4",
+    "history_len_over_20",
+    "call_x_overbid",
+    "bid_x_overbid",
+    "opening_bid",
+    "quantity_at_least_3"
+  ],
+  "base_weights": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "trained_weights": [
+    7.24247051220317e-17,
+    -0.5552052989141307,
+    1.1286511270691788,
+    -1.5463217983075015,
+    -4.054628975630624,
+    -1.1122833554295999,
+    0.30791264093311305,
+    0.4152755885730052,
+    1.0537089863843496e-18,
+    1.0197335068296927,
+    -0.7118208658965814,
+    4.3395191953732315e-17,
+    1.4590294115619038
+  ],
+  "action_selection": "softmax_over_linear_logits_of_legal_actions",
+  "training_method": "reinforce reinforcement learning on packaged adversarial tasks",
+  "train_file": "tasks/train.jsonl",
+  "heldout_file": "tasks/heldout.jsonl"
+}

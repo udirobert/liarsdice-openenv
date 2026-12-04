@@ -1,0 +1,13 @@
+{
+  "schema": "liarsdice-openenv-tasks/v1",
+  "game": "liarsdice2d5f",
+  "train_file": "tasks/train.jsonl",
+  "heldout_file": "tasks/heldout.jsonl",
+  "train_count": 200,
+  "heldout_count": 20,
+  "heldout_seed_range": [
+    1000,
+    1019
+  ],
+  "task_prompt": "task_prompt.md"
+}

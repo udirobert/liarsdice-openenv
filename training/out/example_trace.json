@@ -1,0 +1,29 @@
+{
+  "seed": 1000,
+  "start_player": 0,
+  "actions": [
+    {
+      "player": 0,
+      "action": {
+        "action_type": "bid",
+        "quantity": 2,
+        "face": 1
+      }
+    },
+    {
+      "player": 1,
+      "action": {
+        "action_type": "bid",
+        "quantity": 4,
+        "face": 3
+      }
+    },
+    {
+      "player": 0,
+      "action": {
+        "action_type": "call"
+      }
+    }
+  ],
+  "final_reward_player0": 1.0
+}

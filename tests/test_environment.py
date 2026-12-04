@@ -27,6 +27,13 @@ class LiarsDiceEnvironmentTest(unittest.TestCase):
         self.assertEqual(env.reset(seed=5, start_player=1).active_player, 1)
         self.assertEqual(env.reset(seed=5, start_player=1).active_player, 1)
 
+    def test_seed_not_exposed_to_agent(self):
+        env = LiarsDiceEnvironment(mode="adversarial", seed=42)
+        obs = env.reset(seed=42, start_player=0)
+        self.assertFalse(hasattr(obs, "episode_seed"))
+        self.assertFalse(hasattr(env.state, "episode_seed"))
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,32 @@
+{
+  "valid": true,
+  "reward": 1.0,
+  "terminal_reward_player0": 1.0,
+  "steps_replayed": 3,
+  "done": true,
+  "reward_matches_claim": true,
+  "terminal_info": {
+    "caller": 0,
+    "bidder": 1,
+    "called_bid": {
+      "quantity": 4,
+      "face": 3
+    },
+    "matching_dice": 1,
+    "bid_was_true": false,
+    "winner": 0,
+    "loser": 1,
+    "full_dice": [
+      [
+        1,
+        4
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "reward_player0": 1.0
+  },
+  "error": null
+}

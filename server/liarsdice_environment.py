@@ -36,7 +36,6 @@ class LiarsDiceEnvironment(Environment):
 
     def _sync_state(self):
         self._state.active_player = self.game.active_player
-        self._state.episode_seed = self.game.episode_seed
         self._state.mode = self.mode
 
     def _viewer(self) -> int:
@@ -56,7 +55,6 @@ class LiarsDiceEnvironment(Environment):
             legal_actions=snap["legal_actions"]
             if self.mode == "self_play" or snap["active_player"] == 0
             else [],
-            episode_seed=snap["episode_seed"],
             mode=self.mode,
             terminal_info=snap["terminal_info"],
             done=done,
